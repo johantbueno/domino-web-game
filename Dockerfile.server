@@ -1,0 +1,21 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Copiar manifiestos
+COPY package.json ./
+COPY packages/shared/package.json ./packages/shared/
+COPY packages/server/package.json ./packages/server/
+
+# Instalar TODAS las dependencias (incluyendo devDependencies para tsx)
+RUN npm install --workspaces --include-workspace-root
+
+# Copiar código fuente
+COPY packages/shared ./packages/shared
+COPY packages/server ./packages/server
+
+EXPOSE 4000
+
+# Usar tsx para ejecutar TypeScript directamente (evita problemas de compilación)
+# tsx resuelve @domino/shared desde el código TypeScript fuente sin necesidad de compilar
+CMD ["node_modules/.bin/tsx", "packages/server/src/server.ts"]
