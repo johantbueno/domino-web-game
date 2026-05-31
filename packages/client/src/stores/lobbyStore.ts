@@ -32,7 +32,7 @@ export const useLobbyStore = create<LobbyState>((set) => ({
     })),
   sendMessage: (text) => {
     try {
-      const socket = getSocket('')
+      const socket = getSocket()
       socket.emit('chat:message', text, 'global')
     } catch (err) {
       console.error('Error sending message:', err)

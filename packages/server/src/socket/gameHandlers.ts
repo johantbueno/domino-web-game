@@ -102,6 +102,7 @@ function startGame(io: IO, tableId: string) {
 }
 
 async function saveGameToFirestore(engine: DominoEngine, playerIds: string[]) {
+  if (!db) return
   try {
     const scores = engine.getScores()
     const winnerId = engine.getWinner()
@@ -115,18 +116,22 @@ async function saveGameToFirestore(engine: DominoEngine, playerIds: string[]) {
       endedAt: new Date().toISOString(),
     })
 
-    // Actualizar estadísticas de cada jugador en Firestore
+    // Leer todos los docs en paralelo (1 read por jugador, no N+1)
+    const refs = playerIds.map((uid) => db!.collection(COLLECTIONS.USERS).doc(uid))
+    const snaps = await Promise.all(refs.map((r) => r.get()))
+
     const batch = db.batch()
-    for (const uid of playerIds) {
-      const ref = db.collection(COLLECTIONS.USERS).doc(uid)
+    snaps.forEach((snap, i) => {
+      const uid = playerIds[i]
+      const data = snap.data() ?? {}
       const isWinner = uid === winnerId
-      batch.update(ref, {
-        gamesPlayed: (await ref.get()).data()?.gamesPlayed + 1 || 1,
-        gamesWon: isWinner ? ((await ref.get()).data()?.gamesWon || 0) + 1 : (await ref.get()).data()?.gamesWon || 0,
-        gamesLost: !isWinner ? ((await ref.get()).data()?.gamesLost || 0) + 1 : (await ref.get()).data()?.gamesLost || 0,
-        pointsFor: ((await ref.get()).data()?.pointsFor || 0) + (scores[uid] || 0),
+      batch.update(refs[i], {
+        gamesPlayed: (data.gamesPlayed ?? 0) + 1,
+        gamesWon:   (data.gamesWon   ?? 0) + (isWinner ? 1 : 0),
+        gamesLost:  (data.gamesLost  ?? 0) + (isWinner ? 0 : 1),
+        pointsFor:  (data.pointsFor  ?? 0) + (scores[uid] ?? 0),
       })
-    }
+    })
     await batch.commit()
   } catch (err) {
     console.error('[Firestore] Error guardando partida:', err)

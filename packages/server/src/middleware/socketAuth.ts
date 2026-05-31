@@ -16,7 +16,7 @@ export async function socketAuthMiddleware(
   }
 
   try {
-    const decoded = await auth.verifyIdToken(token)
+    const decoded = await auth!.verifyIdToken(token)
     socket.data.userId = decoded.uid
     socket.data.username = decoded.name || decoded.email?.split('@')[0] || 'Jugador'
     next()

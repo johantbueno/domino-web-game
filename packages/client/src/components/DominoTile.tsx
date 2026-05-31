@@ -1,181 +1,202 @@
 import React from 'react'
 
 export interface DominoTileProps {
-  top: number      // 0-6
-  bottom: number   // 0-6
+  left: number                           // valor 0-6 (mitad superior/izquierda)
+  right: number                          // valor 0-6 (mitad inferior/derecha)
+  orientation?: 'vertical' | 'horizontal'
+  size?: 'xs' | 'sm' | 'md' | 'lg'
   isSelected?: boolean
   isPlayable?: boolean
+  isHidden?: boolean
   onClick?: () => void
-  size?: 'small' | 'medium' | 'large'  // para diferentes contextos
-  hidden?: boolean // para fichas de otros jugadores
+  className?: string
 }
 
-/**
- * Renders a beautiful, responsive domino tile using SVG
- * Pips (dots) are arranged in standard domino pattern
- */
-export const DominoTile: React.FC<DominoTileProps> = ({
-  top,
-  bottom,
+// Posiciones normalizadas (0-1) para cada valor del dominó
+const PIP_PATTERNS: [number, number][][] = [
+  [],                                                                         // 0
+  [[0.5, 0.5]],                                                               // 1
+  [[0.28, 0.28], [0.72, 0.72]],                                               // 2
+  [[0.28, 0.28], [0.5, 0.5], [0.72, 0.72]],                                  // 3
+  [[0.28, 0.28], [0.72, 0.28], [0.28, 0.72], [0.72, 0.72]],                  // 4
+  [[0.28, 0.28], [0.72, 0.28], [0.5, 0.5], [0.28, 0.72], [0.72, 0.72]],     // 5
+  [[0.28, 0.22], [0.72, 0.22], [0.28, 0.5], [0.72, 0.5], [0.28, 0.78], [0.72, 0.78]], // 6
+]
+
+const BASE_SIZES = {
+  xs: { w: 22, h: 40 },
+  sm: { w: 30, h: 54 },
+  md: { w: 42, h: 76 },
+  lg: { w: 56, h: 100 },
+}
+
+const DominoTile: React.FC<DominoTileProps> = ({
+  left,
+  right,
+  orientation = 'vertical',
+  size = 'md',
   isSelected = false,
   isPlayable = true,
+  isHidden = false,
   onClick,
-  size = 'medium',
-  hidden = false,
+  className = '',
 }) => {
-  // Size configurations (width x height in pixels)
-  const sizes = {
-    small: { w: 40, h: 60, pip: 4 },
-    medium: { w: 60, h: 90, pip: 6 },
-    large: { w: 90, h: 135, pip: 9 },
+  const base = BASE_SIZES[size]
+  const isHoriz = orientation === 'horizontal'
+
+  // En horizontal, intercambia ancho y alto
+  const W = isHoriz ? base.h : base.w
+  const H = isHoriz ? base.w : base.h
+
+  const pipR = Math.max(1.5, base.w * 0.09)
+  const cornerR = 4
+  const stroke = isSelected ? 2.5 : 1.5
+
+  // Genera posiciones de puntos para una media baldosa
+  const buildPips = (value: number, ox: number, oy: number, aw: number, ah: number) => {
+    const pattern = PIP_PATTERNS[Math.min(Math.max(value, 0), 6)] ?? []
+    return pattern.map(([px, py], i) => ({
+      key: i,
+      cx: ox + px * aw,
+      cy: oy + py * ah,
+    }))
   }
 
-  const config = sizes[size]
-  const tileWidth = config.w
-  const tileHeight = config.h
-  const pipRadius = config.pip / 2
-  const halfHeight = tileHeight / 2
+  let leftPips: { key: number; cx: number; cy: number }[] = []
+  let rightPips: { key: number; cx: number; cy: number }[] = []
 
-  // Standard domino pip positions (3x2 grid per half)
-  const getPipPositions = (value: number): Array<[number, number]> => {
-    const w = tileWidth / 2
-    const h = halfHeight / 2
-
-    const positions: Record<number, Array<[number, number]>> = {
-      0: [],
-      1: [[w, h]],
-      2: [[w - w / 3, h - h / 3], [w + w / 3, h + h / 3]],
-      3: [[w - w / 3, h - h / 3], [w, h], [w + w / 3, h + h / 3]],
-      4: [
-        [w - w / 3, h - h / 3],
-        [w + w / 3, h - h / 3],
-        [w - w / 3, h + h / 3],
-        [w + w / 3, h + h / 3],
-      ],
-      5: [
-        [w - w / 3, h - h / 3],
-        [w + w / 3, h - h / 3],
-        [w, h],
-        [w - w / 3, h + h / 3],
-        [w + w / 3, h + h / 3],
-      ],
-      6: [
-        [w - w / 3, h - h / 3],
-        [w + w / 3, h - h / 3],
-        [w - w / 3, h],
-        [w + w / 3, h],
-        [w - w / 3, h + h / 3],
-        [w + w / 3, h + h / 3],
-      ],
+  if (!isHidden) {
+    if (!isHoriz) {
+      leftPips = buildPips(left, 0, 0, W, H / 2)
+      rightPips = buildPips(right, 0, H / 2, W, H / 2)
+    } else {
+      leftPips = buildPips(left, 0, 0, W / 2, H)
+      rightPips = buildPips(right, W / 2, 0, W / 2, H)
     }
-
-    return positions[value] || []
   }
 
-  const topPips = getPipPositions(top)
-  const bottomPips = getPipPositions(bottom)
+  const tileBg = isHidden ? '#2d3748' : '#f5f0e8'
+  const borderColor = isSelected
+    ? '#fbbf24'
+    : isPlayable && !isHidden
+    ? '#9ca3af'
+    : '#4b5563'
+  const pipFill = '#1a202c'
+  const divFill = isHidden ? '#4b5563' : '#c4b897'
+
+  const interactive = !!(isPlayable && onClick)
 
   return (
     <svg
-      width={tileWidth}
-      height={tileHeight}
-      viewBox={`0 0 ${tileWidth} ${tileHeight}`}
-      onClick={onClick}
-      className={`
-        cursor-pointer transition-all duration-200
-        ${isSelected ? 'drop-shadow-lg scale-105' : 'drop-shadow'}
-        ${isPlayable && !hidden ? 'hover:scale-110 hover:drop-shadow-xl' : 'opacity-60 cursor-not-allowed'}
-        ${hidden ? 'opacity-90' : ''}
-      `}
-      style={{
-        userSelect: 'none',
-      }}
+      width={W}
+      height={H}
+      viewBox={`0 0 ${W} ${H}`}
+      onClick={interactive ? onClick : undefined}
+      className={[
+        'select-none transition-all duration-150',
+        interactive ? 'cursor-pointer' : 'cursor-default',
+        isSelected ? 'drop-shadow-[0_0_10px_rgba(251,191,36,0.7)] -translate-y-3' : '',
+        interactive && !isSelected ? 'hover:-translate-y-2 hover:drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]' : '',
+        !isPlayable && !isHidden ? 'opacity-30' : '',
+        className,
+      ].join(' ')}
+      style={{ overflow: 'visible' }}
     >
-      {/* Background */}
+      {/* Sombra exterior */}
       <rect
-        x="0"
-        y="0"
-        width={tileWidth}
-        height={tileHeight}
-        fill={hidden ? '#e5e7eb' : '#f5f5f5'}
-        stroke={isSelected ? '#dc2626' : '#d1d5db'}
-        strokeWidth="2"
-        rx="4"
+        x={stroke / 2 + 1}
+        y={stroke / 2 + 2}
+        width={W - stroke - 2}
+        height={H - stroke - 2}
+        fill="rgba(0,0,0,0.35)"
+        rx={cornerR + 1}
+        ry={cornerR + 1}
       />
 
-      {/* Center divider line */}
-      <line
-        x1="0"
-        y1={halfHeight}
-        x2={tileWidth}
-        y2={halfHeight}
-        stroke="#9ca3af"
-        strokeWidth="1"
+      {/* Cuerpo de la ficha */}
+      <rect
+        x={stroke / 2}
+        y={stroke / 2}
+        width={W - stroke}
+        height={H - stroke}
+        fill={tileBg}
+        stroke={borderColor}
+        strokeWidth={stroke}
+        rx={cornerR}
+        ry={cornerR}
       />
 
-      {/* Top half - pips */}
-      {!hidden &&
-        topPips.map((pos, idx) => (
-          <circle
-            key={`top-${idx}`}
-            cx={pos[0]}
-            cy={pos[1]}
-            r={pipRadius}
-            fill="#1f2937"
-          />
-        ))}
+      {/* Línea divisoria */}
+      {!isHoriz ? (
+        <line
+          x1={5}
+          y1={H / 2}
+          x2={W - 5}
+          y2={H / 2}
+          stroke={divFill}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      ) : (
+        <line
+          x1={W / 2}
+          y1={5}
+          x2={W / 2}
+          y2={H - 5}
+          stroke={divFill}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      )}
 
-      {/* Bottom half - pips */}
-      {!hidden &&
-        bottomPips.map((pos, idx) => (
-          <circle
-            key={`bottom-${idx}`}
-            cx={pos[0]}
-            cy={pos[1] + halfHeight}
-            r={pipRadius}
-            fill="#1f2937"
-          />
-        ))}
+      {/* Puntos izquierda/superior */}
+      {leftPips.map((p) => (
+        <circle key={`l-${p.key}`} cx={p.cx} cy={p.cy} r={pipR} fill={pipFill} />
+      ))}
 
-      {/* Hidden tile - show back pattern */}
-      {hidden && (
+      {/* Puntos derecha/inferior */}
+      {rightPips.map((p) => (
+        <circle key={`r-${p.key}`} cx={p.cx} cy={p.cy} r={pipR} fill={pipFill} />
+      ))}
+
+      {/* Patrón ficha oculta */}
+      {isHidden && (
         <>
           <rect
-            x="5"
-            y="5"
-            width={tileWidth - 10}
-            height={tileHeight - 10}
+            x={7}
+            y={7}
+            width={W - 14}
+            height={H - 14}
             fill="none"
-            stroke="#9ca3af"
+            stroke="#4b5563"
             strokeWidth="1"
-            strokeDasharray="4"
-            rx="2"
+            strokeDasharray="3 2"
+            rx={cornerR - 2}
           />
           <text
-            x={tileWidth / 2}
-            y={tileHeight / 2 + 2}
+            x={W / 2}
+            y={H / 2 + 1}
             textAnchor="middle"
             dominantBaseline="middle"
-            fontSize={size === 'small' ? '8' : size === 'medium' ? '10' : '14'}
-            fill="#9ca3af"
+            fontSize={size === 'xs' ? 7 : size === 'sm' ? 9 : size === 'md' ? 12 : 15}
+            fill="#6b7280"
             fontWeight="bold"
-          >
-            ?
-          </text>
+          >?</text>
         </>
       )}
 
-      {/* Selection indicator */}
+      {/* Indicador de selección */}
       {isSelected && (
         <rect
-          x="2"
-          y="2"
-          width={tileWidth - 4}
-          height={tileHeight - 4}
+          x={2}
+          y={2}
+          width={W - 4}
+          height={H - 4}
           fill="none"
-          stroke="#dc2626"
+          stroke="#fbbf24"
           strokeWidth="2"
-          rx="3"
+          rx={cornerR - 1}
+          opacity="0.6"
         />
       )}
     </svg>

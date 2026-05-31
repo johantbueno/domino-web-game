@@ -38,7 +38,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       if (user) {
         const token = await user.getIdToken()
         // Crear perfil en Firestore si es primera vez
-        await fetch(`${import.meta.env.VITE_SERVER_URL || 'http://localhost:4000'}/api/auth/profile`, {
+        await fetch('/api/auth/profile', {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
         }).catch(() => {})

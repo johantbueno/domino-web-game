@@ -9,6 +9,7 @@ statsRouter.get('/individual', async (req: Request, res: Response) => {
   const limit = Math.min(Number(req.query.limit) || 20, 100)
 
   try {
+    if (!db) return res.status(503).json({ standings: [] })
     const snap = await db.collection(COLLECTIONS.USERS)
       .where('gamesPlayed', '>', 0)
       .orderBy('gamesWon', 'desc')

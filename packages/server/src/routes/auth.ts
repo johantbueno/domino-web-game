@@ -15,10 +15,10 @@ authRouter.post('/profile', async (req: Request, res: Response) => {
   if (!idToken) return res.status(401).json({ error: 'Token requerido' })
 
   try {
-    const decoded = await auth.verifyIdToken(idToken)
+    const decoded = await auth!.verifyIdToken(idToken)
     const { uid, name, email } = decoded
 
-    const userRef = db.collection(COLLECTIONS.USERS).doc(uid)
+    const userRef = db!.collection(COLLECTIONS.USERS).doc(uid)
     const snap = await userRef.get()
 
     if (!snap.exists) {
